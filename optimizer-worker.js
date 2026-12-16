@@ -757,7 +757,16 @@ function analyze(input) {
     maxMarchSetup = cloneCandidate(recommended, { sameAsRecommendation: true });
   }
 
-  return { recommended, maxMarchSetup, allCandidates };
+  const top = [];
+  let bestByRatio = null, rejectedCount = 0;
+  for (const c of allCandidates) {
+    if (c.belowFloor) rejectedCount++;
+    if (recommended && c.comp.ratio <= JOINER_ARCHER_COACH_CEILING && c.comp.ratio > recommended.comp.ratio + 0.03 && (!bestByRatio || c.comp.ratio > bestByRatio.comp.ratio)) bestByRatio = c;
+    if (top.length < 12 || c.score > top[11].score) {
+      top.push(c); top.sort((a,b) => b.score-a.score); if (top.length > 12) top.pop();
+    }
+  }
+  return { recommended, maxMarchSetup, allCandidates: top, bestByRatio, candidateCount: allCandidates.length, rejectedCount };
 }
 
 
