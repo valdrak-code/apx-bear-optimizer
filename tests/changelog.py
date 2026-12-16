@@ -1,5 +1,6 @@
 """Check the public release notes against the release checkout, or a local preview."""
 from pathlib import Path
+import re
 import shutil
 import sys
 from playwright.sync_api import sync_playwright
@@ -17,7 +18,12 @@ with sync_playwright() as p:
         with page.expect_navigation() as navigation:
             link.click()
         response = navigation.value
-        assert response.status == 200 and response.body() == expected, 'Public release notes differ from checkout'
+        # Cloudflare can append its analytics beacon for browser requests only.
+        html = re.sub(
+            rb'(?<=</main>\n)<script [^>]*src="https://static\.cloudflareinsights\.com/beacon\.min\.js/[^"]+"'
+            rb'[^>]*data-cf-beacon=[^>]*></script>\n(?=</body>)',
+            b'', response.body(), count=1)
+        assert response.status == 200 and html == expected, 'Public release notes differ from checkout'
         assert page.locator('.version-pill').inner_text() == version
         entries = page.locator('article.changelog-entry')
         assert entries.first.locator('h2').inner_text() == version, 'Latest entry must match the optimizer'

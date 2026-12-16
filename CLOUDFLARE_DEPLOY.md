@@ -6,7 +6,7 @@ These steps apply to major and minor versions, patches and hotfixes.
 
 1. Before publishing, update `changelog.html` in the release commit. Confirm the diff against the last production revision includes the public changelog. Put the application version in the newest article heading and version badge. Consolidate candidate changes, retain older releases and qualify benchmark results.
 2. From the release checkout, run `python tests/changelog.py http://127.0.0.1:3000/` with the local server described in README. Review desktop and narrow mobile layouts.
-3. After Cloudflare reports success, run `python tests/changelog.py` from that checkout. It follows the public navigation link in fresh browser contexts and checks HTTP 200, exact published HTML, version agreement, history and layout. Inspect the rendered page for readable formatting.
+3. After Cloudflare reports success, run `python tests/changelog.py` from that checkout. It follows the public navigation link in fresh browser contexts and checks HTTP 200, published HTML excluding the Cloudflare analytics beacon, version agreement, history and layout. Inspect the rendered page for readable formatting.
 4. Record the public URL, verified version, commit and results in the release report. If the page is stale, missing, misformatted or inconsistent, resolve it and repeat verification before declaring the release complete.
 
 ## v2.5.0 Stable deployment and rollback
