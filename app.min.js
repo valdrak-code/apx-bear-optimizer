@@ -217,7 +217,7 @@ function troopTotal(troops) {
 function buildLeaderMarch(leaderSize, available, options = {}) {
   const requestedSize = floorStep(leaderSize);
   if (requestedSize <= 0) {
-    return { infantry: 0, cavalry: 0, archers: 0, total: 0, ratio: 0, fillRatio: 0, status: 'Not configured', mode: 'standard', targetArcherRatio: leaderArcherTarget };
+    return { infantry: 0, cavalry: 0, archers: 0, total: 0, ratio: 0, fillRatio: 0, status: 'Not configured', mode: 'standard', targetArcherRatio: clamp(Number(options.archerTarget || LEADER_ARCHER_IDEAL), 0.20, LEADER_ARCHER_IDEAL) };
   }
 
   const advanced = options.advanced === true;
@@ -1110,7 +1110,9 @@ function render() {
   els.leaderBreakdownCard.style.display = 'block';
 
   const analysisStart = performance.now();
-  const cachedAnalysis = getCachedAnalysis(input);
+  const key = analysisCacheKey(input);
+  if (!analysisCache.has(key)) return;
+  const cachedAnalysis = { result: analysisCache.get(key) };
   const { recommended, maxMarchSetup, allCandidates } = cachedAnalysis.result;
   const analysisElapsed = performance.now() - analysisStart;
 
@@ -1207,7 +1209,9 @@ function formatJoinerSetupForCopy(title, setup, input, recommendation = null) {
 
 function buildCopyRecommendationText() {
   const input = getInputs();
-  const { result: { recommended, maxMarchSetup } } = getCachedAnalysis(input);
+  const cached = analysisCache.get(analysisCacheKey(input));
+  if (!cached) return null;
+  const { recommended, maxMarchSetup } = cached;
   if (!recommended) {
     return 'APX Tools could not generate a supported Bear Hunt recommendation with the current inputs.';
   }
@@ -1246,6 +1250,10 @@ function buildCopyRecommendationText() {
 }
 async function copyRecommendation() {
   const text = buildCopyRecommendationText();
+  if (text === null) {
+    if (els.copyStatus) els.copyStatus.textContent = 'Calculate a recommendation first.';
+    return;
+  }
   try {
     await navigator.clipboard.writeText(text);
     if (els.copyStatus) els.copyStatus.textContent = 'Copied recommendation to clipboard.';
@@ -1288,8 +1296,7 @@ els.resetButton.addEventListener('click', () => {
   analysisCache.clear();
   applyDefaults();
   els.details.classList.add('hidden');
-  if (els.copyStatus) els.copyStatus.textContent = '';
-  render();
+  if (els.copyStatus) els.copyStatus.textContent = 'Calculate a recommendation first.';
 });
 
 if (els.copyButton) {
@@ -1312,8 +1319,17 @@ function setGoButtonState(state) {
 els.goButton.addEventListener('click', () => {
   setGoButtonState('working');
   analysisCache.clear();
-  render();
-  precomputePriorityPair();
+  try {
+    precomputePriorityPair();
+    render();
+  } catch (error) {
+    analysisCache.clear();
+    els.details.classList.add('hidden');
+    setGoButtonState('idle');
+    if (els.copyStatus) els.copyStatus.textContent = 'Optimization failed. Check your inputs and try again.';
+    console.error('AFE optimization failed', error);
+    return;
+  }
 
   window.setTimeout(() => {
     // LET'S GOOOO is an open-and-scroll action, not a collapse toggle.
@@ -1340,4 +1356,4 @@ document.addEventListener('keydown', (event) => {
 
 // Apply APX baseline defaults on initial load.
 applyDefaults();
-render();
+markResultsDirty();
