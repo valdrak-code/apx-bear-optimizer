@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0D0D0D" />
-  <title>APX Tools | Bear Hunt Optimizer v2.4.10 RC4</title>
+  <title>APX Tools | Bear Hunt Optimizer v2.5.0 Stable</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
-  <link rel="stylesheet" href="styles.min.css?v=2.4.10-rc4" />
+  <link rel="stylesheet" href="styles.min.css?v=2.5.0" />
 </head>
 <body>
   <main class="app-shell">
@@ -16,7 +16,7 @@
         <p class="eyebrow">APX Tools</p>
         <h1>Bear Hunt Rally Optimizer</h1>
         <p>Maximize damage. Minimize waste. Explain why.</p>
-        <span class="version-pill">v2.4.10 RC4</span>
+        <span class="version-pill">v2.5.0 Stable</span>
       </div>
     </header>
 
@@ -96,14 +96,14 @@
           <div class="card-kicker">🏆 APX Recommended Setup</div>
           <p class="hero-subtitle">Your strongest Bear Hunt setup based on the current optimizer engine.</p>
         </div>
-        <span class="engine-chip">Engine v2.4.10</span>
+        <span class="engine-chip">Engine v2.5.0</span>
       </div>
 
       <div class="quality-hero">
         <div class="grade-badge grade-badge-large" id="gradeBadge">—</div>
         <div class="quality-copy">
           <div id="qualityStars" class="stars stars-large">☆☆☆☆☆</div>
-          <div id="qualityLabel" class="quality-label quality-label-large">Calculating</div>
+          <div id="qualityLabel" class="quality-label quality-label-large">Ready</div>
           <span class="quality-caption">Recommendation Quality</span>
         </div>
       </div>
@@ -116,7 +116,12 @@
       </div>
       <p id="recSummary" class="note hero-note">Enter troop counts to generate a recommendation.</p>
       <button id="goButton" class="go-button" type="button">🔥 LET'S GOOO!</button>
-      <button id="copyButton" class="copy-button" type="button">📋 Copy Recommendation</button>
+      <div id="analysisProgress" hidden>
+        <progress aria-label="Analyzing formations"></progress>
+        <button id="cancelAnalysis" type="button" class="secondary-button">Cancel</button>
+      </div>
+      <small id="diagnostics" hidden></small>
+      <button id="copyButton" disabled class="copy-button" type="button">📋 Copy Recommendation</button>
       <p id="copyStatus" class="copy-status" aria-live="polite"></p>
     </section>
 
@@ -125,9 +130,9 @@
       <section class="card formation-card">
         <h2>⚔️ Joiner Formation</h2>
         <div class="formation-grid">
-          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="joinArchers">—</strong><span>Archers</span></div>
-          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="joinCavalry">—</strong><span>Cavalry</span></div>
           <div class="troop-card troop-infantry"><span class="troop-icon">🛡️</span><strong id="joinInfantry">—</strong><span>Infantry</span></div>
+          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="joinCavalry">—</strong><span>Cavalry</span></div>
+          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="joinArchers">—</strong><span>Archers</span></div>
         </div>
         <div class="breakdown-list compact-breakdown">
           <div><span>Per Joiner Total</span><strong id="joinSize">—</strong></div>
@@ -138,9 +143,9 @@
       <section id="leaderBreakdownCard" class="card formation-card">
         <h2>👑 Rally Leader Formation</h2>
         <div class="formation-grid">
-          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="leaderArchers">—</strong><small id="leaderArchersPct" class="troop-percent">—</small><span>Archers</span></div>
-          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="leaderCavalry">—</strong><small id="leaderCavalryPct" class="troop-percent">—</small><span>Cavalry</span></div>
           <div class="troop-card troop-infantry"><span class="troop-icon">🛡️</span><strong id="leaderInfantry">—</strong><small id="leaderInfantryPct" class="troop-percent">—</small><span>Infantry</span></div>
+          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="leaderCavalry">—</strong><small id="leaderCavalryPct" class="troop-percent">—</small><span>Cavalry</span></div>
+          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="leaderArchers">—</strong><small id="leaderArchersPct" class="troop-percent">—</small><span>Archers</span></div>
         </div>
         <div class="breakdown-list compact-breakdown">
           <div><span>Leader Total</span><strong id="leaderTotal">—</strong></div>
@@ -152,9 +157,9 @@
         <h2>⚔️ Maximum Marches Setup</h2>
         <p class="note">Shows what happens if you use your selected Maximum Marches, even when APX recommends fewer.</p>
         <div class="formation-grid">
-          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="maxArchers">—</strong><span>Archers</span></div>
-          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="maxCavalry">—</strong><span>Cavalry</span></div>
           <div class="troop-card troop-infantry"><span class="troop-icon">🛡️</span><strong id="maxInfantry">—</strong><span>Infantry</span></div>
+          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="maxCavalry">—</strong><span>Cavalry</span></div>
+          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="maxArchers">—</strong><span>Archers</span></div>
         </div>
         <div class="breakdown-list compact-breakdown">
           <div><span>Marches</span><strong id="maxJoiners">—</strong></div>
@@ -168,9 +173,9 @@
       <section id="maxLeaderBreakdownCard" class="card alt-card formation-card">
         <h2>👑 Maximum Marches Rally Leader Formation</h2>
         <div class="formation-grid">
-          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="maxLeaderArchers">—</strong><small id="maxLeaderArchersPct" class="troop-percent">—</small><span>Archers</span></div>
-          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="maxLeaderCavalry">—</strong><small id="maxLeaderCavalryPct" class="troop-percent">—</small><span>Cavalry</span></div>
           <div class="troop-card troop-infantry"><span class="troop-icon">🛡️</span><strong id="maxLeaderInfantry">—</strong><small id="maxLeaderInfantryPct" class="troop-percent">—</small><span>Infantry</span></div>
+          <div class="troop-card troop-cavalry"><span class="troop-icon">🐎</span><strong id="maxLeaderCavalry">—</strong><small id="maxLeaderCavalryPct" class="troop-percent">—</small><span>Cavalry</span></div>
+          <div class="troop-card troop-archer"><span class="troop-icon">🏹</span><strong id="maxLeaderArchers">—</strong><small id="maxLeaderArchersPct" class="troop-percent">—</small><span>Archers</span></div>
         </div>
         <div class="breakdown-list compact-breakdown">
           <div><span>Leader Total</span><strong id="maxLeaderTotal">—</strong></div>
@@ -196,14 +201,14 @@
 
     <footer class="site-footer">
       <p>Created by Valdrak</p>
-      <p>APX Bear Hunt Optimizer · v2.4.10 RC4 · Engine v2.4.10</p>
+      <p>APX Bear Hunt Optimizer · v2.5.0 Stable · Engine v2.5.0</p>
       <p>Powered by the APX Optimization Engine</p>
-      <p>Build Date: 2026-07-06</p>
+      <p>Build Date: 2026-12-16</p>
       <p><strong>Maximize Damage. Minimize Waste. Explain Why.</strong></p>
       <p>© 2026 APX Tools</p>
       <p>For educational and entertainment purposes only. Not affiliated with KingShot.</p>
     </footer>
   </main>
-  <script src="app.min.js?v=2.4.10-rc4"></script>
+  <script src="app.min.js?v=2.5.0"></script>
 </body>
 </html>

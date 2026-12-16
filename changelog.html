@@ -7,7 +7,7 @@
   <title>APX Tools | Changelog</title>
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="shortcut icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="styles.min.css?v=2.4.10-rc4" />
+  <link rel="stylesheet" href="styles.min.css?v=2.5.0" />
 </head>
 <body>
   <main class="app-shell guide-shell">
@@ -17,7 +17,7 @@
         <p class="eyebrow">APX Tools</p>
         <h1>Changelog</h1>
         <p>Track major updates, testing milestones, and release notes.</p>
-        <span class="version-pill">v2.4.10 RC4</span>
+        <span class="version-pill">v2.5.0 Stable</span>
       </div>
     </header>
 
@@ -30,25 +30,31 @@
 
     <section class="card guide-hero-card">
       <div class="card-kicker">📋 Release Notes</div>
-      <h2>Current Beta Release</h2>
-      <p>This changelog tracks meaningful APX Tools updates. Minor behind-the-scenes edits may not always be listed individually.</p>
+      <h2>v2.5.0 Stable</h2>
+      <p>December 16, 2026 · Adaptive Formation Engine v2.5.0</p>
     </section>
 
     <section class="guide-grid">
       <article class="card guide-card full-width changelog-entry">
-        <h2>v2.4.10 RC4 — Performance & Rally Cap Expansion</h2>
-        <p><strong>Status:</strong> Release candidate testing</p>
+        <h2>Faster recommendations and consistent troop order</h2>
         <ul>
-          <li>Added 100,000, 105,000, and 110,000 Alliance Rally Cap options.</li>
-          <li>Troop and march inputs no longer run the optimizer on every keystroke.</li>
-          <li>LET'S GOOOO! now performs the optimization and caches both priority states.</li>
-          <li>Rally Leader Priority now switches between cached results for a faster toggle response.</li>
-          <li>No formation rules or scoring logic changed in this release.</li>
+          <li>Start analysis with LET'S GOOO! A background worker evaluates formations in small batches to reduce memory use and keep controls responsive.</li>
+          <li>Cancel or edit an input to stop analysis. If a calculation fails or times out, you can retry.</li>
+          <li>Switch Rally Leader Priority after analysis to see the other result immediately.</li>
+          <li>Formation cards, reports, the guide and copied recommendations now follow the input order of Infantry, Cavalry and Archers.</li>
         </ul>
       </article>
       <article class="card guide-card full-width changelog-entry">
-        <h2>v2.4.10 RC4 — Adaptive Optimization Beta</h2>
-        <p><strong>Status:</strong> Beta testing</p>
+        <h2>v2.4.10 — Rally caps and formation consistency</h2>
+        <ul>
+          <li>Added rally caps of 100,000, 105,000 and 110,000.</li>
+          <li>Added priority caching and stopped recalculating on every keystroke.</li>
+          <li>Updated the browser bundle and cache keys to include Cavalry backfill in both comparisons.</li>
+          <li>Maximum Marches mirrors the recommended formation when the march counts match.</li>
+        </ul>
+      </article>
+      <article class="card guide-card full-width changelog-entry">
+        <h2>v2.4.10 — Adaptive optimization</h2>
         <ul>
           <li>Removed the Balanced strategy after testing showed players are effectively optimizing as either joiners or Rally Leaders.</li>
           <li>Removed the strategy dropdown and replaced it with one clearer toggle: <strong>Prioritize Rally Leader Formation</strong>.</li>
@@ -83,7 +89,7 @@
         <h2>v2.2.0 — Official Release</h2>
         <p><strong>Status:</strong> Official release</p>
         <ul>
-          <li>Promoted APX Tools from Release Candidate to official release.</li>
+          <li>Published the official APX Tools release.</li>
           <li>Added Guide, About, and Changelog pages.</li>
           <li>Added Copy Recommendation for Discord sharing.</li>
           <li>Finalized APX Coach, APX Insight, Optimization Report, and Formation cards.</li>
@@ -127,7 +133,7 @@
 
     <footer class="site-footer">
       <p><strong>APX Tools</strong></p>
-      <p>Bear Hunt Optimizer · v2.4.10 RC4</p>
+      <p>Bear Hunt Optimizer · v2.5.0 Stable</p>
       <p>Created by Valdrak</p>
       <p>Powered by the APX Optimization Engine</p>
       <p><strong>Maximize Damage. Minimize Waste. Explain Why.</strong></p>
@@ -135,27 +141,3 @@
   </main>
 </body>
 </html>
-
-      <section class="content-card">
-        <h2>v2.4.10 RC4 — Verified Candidate Selection Patch</h2>
-        <ul>
-          <li>Fixed stale development bundle issue where the page could load older optimizer logic despite the source being updated.</li>
-          <li>Verified APX Recommended and Maximum Marches paths now use the Cavalry-backfilled candidate comparison logic.</li>
-          <li>Updated cache-busting references for CSS and JavaScript to prevent old builds from being reused.</li>
-          <li>No intentional UI redesign.</li>
-        </ul>
-      </section>
-
-      <section class="card report-card">
-        <h2>v2.4.10 RC4 — Maximum Marches Package Consistency</h2>
-        <p><strong>Engine</strong></p>
-        <ul>
-          <li>If APX Recommended already uses the selected Maximum Marches count, the Maximum Marches section now mirrors the APX Recommendation package.</li>
-          <li>Prevents Maximum Marches from showing a conflicting Joiner or Rally Leader Formation when the march count is already the same.</li>
-          <li>Maximum Marches status now displays “Same as APX Recommendation” when applicable.</li>
-        </ul>
-        <p><strong>UI</strong></p>
-        <ul>
-          <li>No layout redesign. Version and cache references updated to v2.4.10 RC4.</li>
-        </ul>
-      </section>
