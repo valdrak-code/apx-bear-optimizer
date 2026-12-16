@@ -27,6 +27,37 @@ window.ticks = 0;
 setInterval(()=>ticks++, 20);
 """
 
+def check_troop_order(page):
+    order = ['Infantry', 'Cavalry', 'Archers']
+    groups = page.locator('.formation-grid').all()
+    assert len(groups) == 4
+    result = page.evaluate('analysisCache.get(analysisCacheKey(getInputs()))')
+    setups = [result['recommended'], result['maxMarchSetup']]
+    formations = [s[key] for s in setups for key in ('comp', 'leader')]
+    for group, formation in zip(groups, formations):
+        cards = group.locator('.troop-card').all()
+        assert len(cards) == 3
+        # Read one frame so smooth scrolling cannot move the viewport between cards.
+        boxes = group.locator('.troop-card').evaluate_all(
+            'cards => cards.map(c => c.getBoundingClientRect().toJSON())')
+        positions = [(box['top'], box['left']) for box in boxes]
+        assert all(0 <= box['left'] < box['right'] <= page.viewport_size['width'] + 1 for box in boxes)
+        for card, troop in zip(cards, order):
+            assert card.locator('span:last-child').text_content() == troop
+            assert card.locator('strong').inner_text() == f"{formation[troop.lower()]:,}"
+            percent = card.locator('.troop-percent')
+            if percent.count():
+                assert percent.inner_text() == page.evaluate(
+                    '([count,total]) => formationPct(count,total)', [formation[troop.lower()],formation['total']])
+        assert positions == sorted(positions)
+    copied = page.evaluate('buildCopyRecommendationText()')
+    labels = [line.split(':')[0].split()[-1] for line in copied.splitlines()
+              if any(f' {name}:' in line for name in order)]
+    assert labels == order * 5  # Input inventory plus the four formations.
+    report = page.locator('#report > div').all_text_contents()
+    assert all(icon in report[i] for i, icon in enumerate(['🛡', '🐎', '🏹']))
+
+
 def test(p, name):
     mobile = name == 'mobile'
     kind = 'chromium' if mobile else name
@@ -101,6 +132,7 @@ def test(p, name):
     run()
     done()
     assert not errors,errors
+    check_troop_order(page)
     first = js('buildCopyRecommendationText()')
     run()
     done()

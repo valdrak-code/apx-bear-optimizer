@@ -1,7 +1,7 @@
-/* APX Tools Bear Hunt Optimizer v2.5.0 RC1 Source
+/* APX Tools Bear Hunt Optimizer v2.5.0 RC2 Source
    Created by Valdrak. Production build is app.min.js. */
 
-const VERSION = '2.5.0 RC1';
+const VERSION = '2.5.0 RC2';
 const ENGINE_VERSION = '2.5.0';
 const BUILD_DATE = '2026-12-16';
 const ENGINE_NAME = 'Adaptive Formation Engine';
@@ -219,16 +219,16 @@ function statusRatingText(ratio) {
 function buildReport(result, input) {
   if (!result) return [{ type: 'bad', text: 'No supported setup found with the current inputs.' }];
   const report = [];
-  if (result.comp.ratio >= 0.85) report.push({ type: 'good', text: '🏹 Elite Archer-heavy Formation for high-end Bear Hunt damage.' });
-  else if (result.comp.ratio >= ARCHER_EXCELLENT) report.push({ type: 'good', text: '🏹 Excellent Archer ratio for strong Bear Hunt damage.' });
-  else if (result.comp.ratio >= ARCHER_OPTIMAL) report.push({ type: 'good', text: '🏹 Archer ratio is in the optimal range.' });
-  else report.push({ type: 'warn', text: '🏹 Archer ratio is below optimal. Participate anyway, but train more Archers.' });
-
   if (result.comp.infRatio <= INFANTRY_SOFT_CAP + 0.01) report.push({ type: 'good', text: '🛡️ Infantry stayed near the 10% soft cap.' });
   else report.push({ type: 'warn', text: '🛡️ Infantry exceeded the 10% soft cap because it was needed to build a usable Formation.' });
 
   if (result.comp.cavRatio >= CAVALRY_FLOOR - 0.01) report.push({ type: 'good', text: '🐎 Cavalry maintained the 10% Formation floor.' });
   else report.push({ type: 'warn', text: '🐎 Cavalry fell below 10% because available Cavalry was limited.' });
+
+  if (result.comp.ratio >= 0.85) report.push({ type: 'good', text: '🏹 Elite Archer-heavy Formation for high-end Bear Hunt damage.' });
+  else if (result.comp.ratio >= ARCHER_EXCELLENT) report.push({ type: 'good', text: '🏹 Excellent Archer ratio for strong Bear Hunt damage.' });
+  else if (result.comp.ratio >= ARCHER_OPTIMAL) report.push({ type: 'good', text: '🏹 Archer ratio is in the optimal range.' });
+  else report.push({ type: 'warn', text: '🏹 Archer ratio is below optimal. Participate anyway, but train more Archers.' });
 
   const capUse = result.size / input.cap;
   if (capUse >= 0.95) report.push({ type: 'good', text: '⚔️ Joiner Formation is close to the Alliance Rally Cap Limit.' });
@@ -534,9 +534,9 @@ function formatFormationForCopy(title, comp, totalLabel = 'Total') {
   const total = comp.total || (comp.archers + comp.cavalry + comp.infantry);
   return [
     title,
-    `🏹 Archers: ${fmt(comp.archers)}${total ? ` (${formationPct(comp.archers, total)})` : ''}`,
-    `🐎 Cavalry: ${fmt(comp.cavalry)}${total ? ` (${formationPct(comp.cavalry, total)})` : ''}`,
     `🛡 Infantry: ${fmt(comp.infantry)}${total ? ` (${formationPct(comp.infantry, total)})` : ''}`,
+    `🐎 Cavalry: ${fmt(comp.cavalry)}${total ? ` (${formationPct(comp.cavalry, total)})` : ''}`,
+    `🏹 Archers: ${fmt(comp.archers)}${total ? ` (${formationPct(comp.archers, total)})` : ''}`,
     `${totalLabel}: ${fmt(total)}`,
     comp.status ? `Status: ${comp.status}` : null,
   ].filter(Boolean);

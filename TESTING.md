@@ -1,4 +1,4 @@
-# v2.5.0 RC1 testing
+# v2.5.0 RC2 testing
 
 Run from the repository root with Node 24. The checked-in production fixtures allow offline checks.
 Each test compares full recommended and Maximum Marches packages, including scores, leader metadata,
