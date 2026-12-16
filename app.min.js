@@ -926,7 +926,7 @@ function buildCoach(result, input) {
   return 'Excellent setup. Keep all troop queues running while maintaining Archer-heavy march composition.';
 }
 
-function buildInsights(result, maxSetup, input, allCandidates) {
+function buildInsights(result, maxSetup, input, allCandidates, ratioWinner) {
   const insights = [];
   if (!result) return [{ type: 'warn', text: 'No viable insights because no setup was found.' }];
 
@@ -936,7 +936,7 @@ function buildInsights(result, maxSetup, input, allCandidates) {
     const ratioCandidates = [...allCandidates]
       .filter(c => c.comp.ratio <= JOINER_ARCHER_COACH_CEILING && c.comp.ratio > result.comp.ratio + 0.03)
       .sort((a, b) => b.comp.ratio - a.comp.ratio);
-    const bestByRatio = ratioCandidates[0];
+    const bestByRatio = ratioWinner || ratioCandidates[0];
     if (bestByRatio && bestByRatio.joiners !== result.joiners) {
       insights.push({ type: 'warn', text: `Reducing to ${bestByRatio.joiners} marches would improve Archer ratio to ${pct(bestByRatio.comp.ratio)} without chasing beyond the 90% joiner target.` });
     }
@@ -1052,7 +1052,7 @@ function candidateRejectReason(c) {
   return 'Valid candidate';
 }
 
-function renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, elapsedMs) {
+function renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, elapsedMs, candidateCount, belowFloorCount) {
   if (!DEVELOPER_MODE) return;
   let panel = document.getElementById('developerModePanel');
   if (!panel) {
@@ -1064,11 +1064,11 @@ function renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, e
   }
   const body = document.getElementById('developerModeBody');
   const sorted = [...allCandidates].sort((a, b) => b.score - a.score).slice(0, 12);
-  const rejectedCount = allCandidates.filter(c => c.belowFloor).length;
+  const rejectedCount = belowFloorCount;
   body.innerHTML = '';
   const summary = document.createElement('div');
   summary.className = 'good';
-  summary.textContent = `UI ${VERSION} | Engine ${ENGINE_VERSION} | Build ${BUILD_DATE} | Priority ${strategyLabel(input.strategy)} | Candidates ${allCandidates.length} | Rejected/Below Floor ${rejectedCount} | Winner Score ${recommended ? recommended.score : 'N/A'} | Calc ${elapsedMs.toFixed(2)} ms`;
+  summary.textContent = `UI ${VERSION} | Engine ${ENGINE_VERSION} | Build ${BUILD_DATE} | Priority ${strategyLabel(input.strategy)} | Candidates ${candidateCount} | Rejected/Below Floor ${rejectedCount} | Winner Score ${recommended ? recommended.score : 'N/A'} | Calc ${elapsedMs.toFixed(2)} ms`;
   body.appendChild(summary);
   for (const c of sorted) {
     const div = document.createElement('div');
@@ -1110,7 +1110,7 @@ function render() {
   const key = analysisCacheKey(input);
   if (!analysisCache.has(key)) return;
   const cachedAnalysis = { result: analysisCache.get(key) };
-  const { recommended, maxMarchSetup, allCandidates } = cachedAnalysis.result;
+  const { recommended, maxMarchSetup, allCandidates, bestByRatio, candidateCount, rejectedCount } = cachedAnalysis.result;
   const analysisElapsed = lastCalculationMs;
 
   if (!recommended) {
@@ -1158,10 +1158,10 @@ function render() {
   }
 
   renderMaxSetup(maxMarchSetup, recommended, input);
-  renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, analysisElapsed);
+  renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, analysisElapsed, candidateCount, rejectedCount);
   renderList(els.report, buildReport(recommended, input));
   els.coach.textContent = buildCoach(recommended, input);
-  renderList(els.insights, buildInsights(recommended, maxMarchSetup, input, allCandidates));
+  renderList(els.insights, buildInsights(recommended, maxMarchSetup, input, allCandidates, bestByRatio));
 }
 
 
@@ -1328,7 +1328,7 @@ els.goButton.addEventListener('click', () => {
     activeWorker = worker;
     workerTimeout = setTimeout(() => {
       if (activeWorker === worker) failCalculation('Calculation timed out. Please try again.');
-    }, 30000);
+    }, 120000);
     worker.onerror = () => {
       if (activeWorker === worker) failCalculation('Optimizer could not run. Please reload and try again.');
     };
