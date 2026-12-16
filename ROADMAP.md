@@ -13,3 +13,10 @@
 - Hero recommendations.
 - Training planner.
 - Expanded Kingdom resources.
+
+## v2.5.0 follow-up after stability acceptance
+
+- Compare Mode and player-facing recommendation explanations
+- Copy output improvements
+- Independent UI and engine release versioning
+- Public release polish and device validation
