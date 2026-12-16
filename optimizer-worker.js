@@ -744,8 +744,9 @@ function cloneCandidate(candidate, extra = {}) {
   };
 }
 
-function analyze(input) {
-  const allCandidates = generateCandidates(input);
+function analyze(input, sharedCandidates = null) {
+  const allCandidates = sharedCandidates || generateCandidates(input);
+  if (sharedCandidates) for (const c of allCandidates) c.score = scoreCandidate(c, input);
   const recommended = bestCandidate(allCandidates, input);
   const maxMarchCandidates = allCandidates.filter(c => c.joiners === input.maxMarches && (input.strategy !== 'joiners' || c.path === 'joiner-first'));
   let maxMarchSetup = bestCandidate(maxMarchCandidates, input);
@@ -766,8 +767,8 @@ function analyze(input) {
       top.push(c); top.sort((a,b) => b.score-a.score); if (top.length > 12) top.pop();
     }
   }
-  return { recommended, maxMarchSetup, allCandidates: top, bestByRatio, candidateCount: allCandidates.length, rejectedCount };
+  return { recommended: cloneCandidate(recommended), maxMarchSetup: cloneCandidate(maxMarchSetup), allCandidates: top.map(c => cloneCandidate(c)), bestByRatio: cloneCandidate(bestByRatio), candidateCount: allCandidates.length, rejectedCount };
 }
 
 
-self.onmessage = ({data: input}) => { try { const start = performance.now(); const alternate = {...input, includeLeader: !input.includeLeader, strategy: input.includeLeader ? 'joiners' : 'leader'}; const entries = [input, alternate].map(i => [JSON.stringify(i), analyze(i)]); self.postMessage({entries, elapsed: performance.now()-start}); } catch(error) { self.postMessage({error: String(error)}); } };
+self.onmessage = ({data: input}) => { try { const start = performance.now(); const alternate = {...input, includeLeader: !input.includeLeader, strategy: input.includeLeader ? 'joiners' : 'leader'}; const shared = generateCandidates(input); const entries = [input, alternate].map(i => [JSON.stringify(i), analyze(i, shared)]); self.postMessage({entries, elapsed: performance.now()-start}); } catch(error) { self.postMessage({error: String(error)}); } };
