@@ -5,15 +5,6 @@ const VERSION = '2.5.0 RC1';
 const ENGINE_VERSION = '2.5.0';
 const BUILD_DATE = '2026-12-16';
 const ENGINE_NAME = 'Adaptive Formation Engine';
-const ENGINE_MODEL = 'Unified Candidate Pool + Flexible Leader Targets';
-const APP_CONFIG = {
-  productName: 'APX Tools',
-  toolName: 'Bear Hunt Optimizer',
-  organization: 'APX',
-  community: 'Kingdom 1886',
-  website: 'apxtools.org',
-  attribution: 'Originally developed by APX and Valdrak.',
-};
 const DEFAULTS = {
   infantry: 100000,
   cavalry: 100000,
@@ -27,29 +18,15 @@ let DEVELOPER_MODE = new URLSearchParams(window.location.search).get('dev') === 
 try { DEVELOPER_MODE ||= localStorage.getItem('apxDeveloperMode') === 'true'; }
 catch { /* Storage may be unavailable in private browsing. */ }
 const STEP = 1; // v2.4.3: exact troop allocation; formatting handles readability.
-const MARCH_SIZE_STEP = 50; // Candidate sizes scan in practical increments; troop allocation itself remains exact.
 const MIN_MARCHES = 3;
 const MAX_MARCHES = 6;
-const DEFAULT_FLOOR = 32000;
 const INFANTRY_SOFT_CAP = 0.10;
-const MIN_INFANTRY_PER_FORMATION = 1;
 const CAVALRY_FLOOR = 0.10;
 const ARCHER_IDEAL = 0.70;
-const JOINER_FLEX_TARGETS = [0.70, 0.65, 0.60, 0.55, 0.50]; // v2.3.13: evaluate lower Archer ratios when they preserve Leader/reference viability and fill cap.
-const JOINER_ARCHER_ELITE_CEILING = 0.90;
 const JOINER_ARCHER_COACH_CEILING = 0.90;
 const ARCHER_EXCELLENT = 0.68;
 const ARCHER_OPTIMAL = 0.50;
-const LEADER_ARCHER_IDEAL = 0.80;
-const LEADER_FLEX_TARGETS = [0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50];
-const LEADER_ARCHER_ADVANCED = 0.90;
-const LEADER_INF_TARGET = 0.10;
-const LEADER_CAV_TARGET = 0.10;
 const JOINER_SHARED_ARCHER_THRESHOLD = 0.80;
-const LEADER_ADVANCED_MIN_FILL = 0.70; // Advanced Leader mode requires a meaningful Leader size.
-const LEADER_REFERENCE_MIN_ARCHER = 0.45; // Joiner-priority advanced joiners must still leave a usable Leader reference.
-const LEADER_REFERENCE_MIN_FILL = 0.70;
-const UNDERFILLED_CAP_PENALTY_THRESHOLD = 0.95;
 
 const els = {
   infantry: document.getElementById('infantry'),
@@ -285,17 +262,13 @@ function buildCoach(result, input) {
   return 'Excellent setup. Keep all troop queues running while maintaining Archer-heavy march composition.';
 }
 
-function buildInsights(result, maxSetup, input, allCandidates, ratioWinner) {
+function buildInsights(result, maxSetup, input, bestByRatio) {
   const insights = [];
   if (!result) return [{ type: 'warn', text: 'No viable insights because no setup was found.' }];
 
   // v2.3: Do not encourage dropping marches once the current Formation is already elite.
   // March reduction advice should help weak/solid setups reach viability, not chase 100% Archers.
   if (result.comp.ratio < JOINER_SHARED_ARCHER_THRESHOLD) {
-    const ratioCandidates = [...allCandidates]
-      .filter(c => c.comp.ratio <= JOINER_ARCHER_COACH_CEILING && c.comp.ratio > result.comp.ratio + 0.03)
-      .sort((a, b) => b.comp.ratio - a.comp.ratio);
-    const bestByRatio = ratioWinner || ratioCandidates[0];
     if (bestByRatio && bestByRatio.joiners !== result.joiners) {
       insights.push({ type: 'warn', text: `Reducing to ${bestByRatio.joiners} marches would improve Archer ratio to ${pct(bestByRatio.comp.ratio)} without chasing beyond the 90% joiner target.` });
     }
@@ -422,16 +395,17 @@ function renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, e
     document.querySelector('.app-shell').appendChild(panel);
   }
   const body = document.getElementById('developerModeBody');
-  const sorted = [...allCandidates].sort((a, b) => b.score - a.score).slice(0, 12);
+  const same = (a, b) => b && a.path === b.path && a.joiners === b.joiners && a.size === b.size &&
+    JSON.stringify(a.comp) === JSON.stringify(b.comp) && JSON.stringify(a.leader) === JSON.stringify(b.leader);
   const rejectedCount = belowFloorCount;
   body.innerHTML = '';
   const summary = document.createElement('div');
   summary.className = 'good';
-  summary.textContent = `UI ${VERSION} | Engine ${ENGINE_VERSION} | Build ${BUILD_DATE} | Priority ${strategyLabel(input.strategy)} | Candidates ${candidateCount} | Rejected/Below Floor ${rejectedCount} | Winner Score ${recommended ? recommended.score : 'N/A'} | Calc ${elapsedMs.toFixed(2)} ms`;
+  summary.textContent = `UI ${VERSION} | Engine ${ENGINE_VERSION} | Build ${BUILD_DATE} | Priority ${strategyLabel(input.strategy)} | Candidates ${candidateCount} | Below Floor ${rejectedCount} | Winner Score ${recommended ? recommended.score : 'N/A'} | Calc ${elapsedMs.toFixed(2)} ms`;
   body.appendChild(summary);
-  for (const c of sorted) {
+  for (const c of allCandidates) {
     const div = document.createElement('div');
-    const marker = c === recommended ? '🏆 Winner' : c === maxMarchSetup ? '⚔ Max Marches' : 'Candidate';
+    const marker = same(c, recommended) ? '🏆 Winner' : same(c, maxMarchSetup) ? '⚔ Max Marches' : 'Candidate';
     div.className = c.belowFloor ? 'warn' : 'good';
     div.textContent = `${marker}: ${c.joiners} marches @ ${fmt(c.size)} | score ${c.score}/100 | ratio ${pct(c.comp.ratio)} | output ${fmt(c.totalOutput)} | ${candidateRejectReason(c)}`;
     body.appendChild(div);
@@ -473,7 +447,10 @@ document.getElementById('cancelAnalysis').addEventListener('click', () => {
 });
 
 function stopCalculation() {
-  if (activeWorker) activeWorker.terminate();
+  if (activeWorker) {
+    activeWorker.terminate();
+    reportRun('Stopped');
+  }
   activeWorker = null;
   clearTimeout(workerTimeout);
   progress.hidden = true;
@@ -494,8 +471,7 @@ function render() {
 
   const key = analysisCacheKey(input);
   if (!analysisCache.has(key)) return;
-  const cachedAnalysis = { result: analysisCache.get(key) };
-  const { recommended, maxMarchSetup, allCandidates, bestByRatio, candidateCount, rejectedCount } = cachedAnalysis.result;
+  const { recommended, maxMarchSetup, allCandidates, bestByRatio, candidateCount, rejectedCount } = analysisCache.get(key);
   const analysisElapsed = lastCalculationMs;
 
   if (!recommended) {
@@ -549,7 +525,7 @@ function render() {
   renderDeveloperMode(allCandidates, recommended, maxMarchSetup, input, analysisElapsed, candidateCount, rejectedCount);
   renderList(els.report, buildReport(recommended, input));
   els.coach.textContent = buildCoach(recommended, input);
-  renderList(els.insights, buildInsights(recommended, maxMarchSetup, input, allCandidates, bestByRatio));
+  renderList(els.insights, buildInsights(recommended, maxMarchSetup, input, bestByRatio));
 }
 
 
@@ -660,7 +636,7 @@ async function copyRecommendation() {
 function markResultsDirty() {
   stopCalculation();
   clearResults();
-  if (els.copyStatus) els.copyStatus.textContent = "Inputs changed. Press LET'S GOOOO! to update the results.";
+  if (els.copyStatus) els.copyStatus.textContent = "Inputs changed. Press LET'S GOOO! to update the results.";
 }
 
 for (const key of ['infantry', 'cavalry', 'archers', 'maxMarches', 'allianceCap', 'leaderSize']) {
@@ -765,12 +741,14 @@ els.goButton.addEventListener('click', () => {
 // Press Ctrl + Shift + D to toggle, or add ?dev=1 to the URL.
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'd') {
-    const next = localStorage.getItem('apxDeveloperMode') !== 'true';
-    localStorage.setItem('apxDeveloperMode', next ? 'true' : 'false');
-    window.location.reload();
+    const url = new URL(location.href);
+    if (DEVELOPER_MODE) url.searchParams.delete('dev');
+    else url.searchParams.set('dev', '1');
+    try { localStorage.setItem('apxDeveloperMode', String(!DEVELOPER_MODE)); } catch {}
+    location.replace(url);
   }
 });
 
 // Apply APX baseline defaults on initial load.
 applyDefaults();
-markResultsDirty();
+clearResults();

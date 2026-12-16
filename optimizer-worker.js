@@ -227,19 +227,25 @@ function buildBestLeaderMarch(leaderSize, available, joinerRatio = 0, joinerCapU
   let best = null;
   let bestScore = -Infinity;
 
+  const allowAdvanced = joinersAreProtected && joinersAreMature && joinersAreNearCap;
   for (const target of targets) {
-    const options = [
-      ...LEADER_FLEX_TARGETS.map(archerTarget => buildLeaderMarch(leaderSize, available, { advanced: false, maxLeaderSize: target, archerTarget })),
-      buildLeaderMarch(leaderSize, available, { advanced: true, maxLeaderSize: target })
-    ];
-
-    for (const leader of options) {
+    // Fill and size are bounded by target/requested. Even a perfect ratio
+    // earns at most 15 + 5, plus 3 if advanced is allowed. First tie wins.
+    const fill = target / requestedLeader;
+    const upper = fill * 45 + fill * 40 + 15 + 5 + (allowAdvanced ? 3 : 0);
+    if (bestScore >= upper) continue;
+    for (let i = 0; i < LEADER_FLEX_TARGETS.length + Number(allowAdvanced); i++) {
+      const leader = buildLeaderMarch(leaderSize, available, {
+        advanced: i === LEADER_FLEX_TARGETS.length,
+        maxLeaderSize: target,
+        archerTarget: LEADER_FLEX_TARGETS[i],
+      });
       if (!leader || leader.total <= 0) continue;
 
       // Advanced Leader only inherits true surplus after joiners are mature and near cap.
       if (leader.mode === 'advanced') {
         const advancedIsUsable = leader.fillRatio >= LEADER_ADVANCED_MIN_FILL && leader.ratio >= LEADER_ARCHER_IDEAL;
-        if (!(joinersAreProtected && joinersAreMature && joinersAreNearCap && advancedIsUsable)) continue;
+        if (!advancedIsUsable) continue;
       }
 
       // v2.3.18: Leader reference scoring now favors practical viability.
@@ -257,7 +263,7 @@ function buildBestLeaderMarch(leaderSize, available, joinerRatio = 0, joinerCapU
 
       // Standard score cannot exceed 105. An advanced bonus is possible
       // only for mature, near-cap joiners. Strict comparisons keep first ties.
-      if (score === 105 && !(joinersAreMature && joinersAreNearCap)) return leader;
+      if (score === 105 && !allowAdvanced) return leader;
       if (score > bestScore) {
         bestScore = score;
         best = leader;
@@ -524,10 +530,11 @@ function batch(input, {leaders, leaderTargets}, joiners, size, joinersOnly) {
   const joinerOptions = [
     ...JOINER_FLEX_TARGETS.map(target => buildJoinerComp(size, joiners, input.troops, { allowAdvanced: false, archerTarget: target })),
     buildJoinerComp(size, joiners, input.troops, { allowAdvanced: true, archerTarget: JOINER_ARCHER_ELITE_CEILING }),
-  ].filter(Boolean);
+  ];
 
   const seenJoinerComps = new Set();
   for (const comp of joinerOptions) {
+    if (!comp) continue;
     const compKey = `${comp.infantry}-${comp.cavalry}-${comp.archers}`;
     if (seenJoinerComps.has(compKey)) continue;
     seenJoinerComps.add(compKey);
@@ -559,12 +566,18 @@ function batch(input, {leaders, leaderTargets}, joiners, size, joinersOnly) {
     // A ceiling >= inventory cannot affect any allocation. Evaluate only
     // the first such ceiling, even if the resulting composition is invalid.
     let inventoryBound = false;
-    for (const target of advanced ? [JOINER_SHARED_ARCHER_THRESHOLD] : JOINER_FLEX_TARGETS) {
+    for (let i = 0; i < (advanced ? 1 : JOINER_FLEX_TARGETS.length); i++) {
+      const target = advanced ? JOINER_SHARED_ARCHER_THRESHOLD : JOINER_FLEX_TARGETS[i];
       if (size * target >= maxArch) {
         if (inventoryBound) continue;
         inventoryBound = true;
       }
-      const comp = buildJoinerComp(size, joiners, available, {allowAdvanced: advanced, archerTarget: target});
+      // Standard allocation only adds troops. If the final counts still
+      // fit, every earlier min() allocation also fits and is unchanged.
+      // Advanced readiness depends on inventory, so always rebuild it.
+      const full = joinerOptions[i];
+      const comp = !advanced && full && canPay(full, joiners, available)
+        ? full : buildJoinerComp(size, joiners, available, {allowAdvanced: advanced, archerTarget: target});
       if (!comp || comp.archers === lastArchers) continue;
       lastArchers = comp.archers;
       if (advanced && comp.ratio < JOINER_SHARED_ARCHER_THRESHOLD) continue;
