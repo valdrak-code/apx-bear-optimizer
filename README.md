@@ -8,3 +8,5 @@ Use HTTP so the browser can load the same-origin worker. No npm install or build
 
 See [testing](TESTING.md), the [engineering notebook](ENGINEERING.md), [rules](OPTIMIZER_RULES.md) and [roadmap](ROADMAP.md).
 See [deployment and rollback](CLOUDFLARE_DEPLOY.md) for release procedures.
+
+Every release, including minor updates and hotfixes, must update and verify the [public changelog](https://apxtools.org/changelog.html). Follow the [mandatory release checklist](CLOUDFLARE_DEPLOY.md).

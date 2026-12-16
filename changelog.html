@@ -8,6 +8,21 @@
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="stylesheet" href="styles.min.css?v=2.5.0" />
+  <style>
+    .changelog-entry { line-height: 1.55; }
+    .changelog-entry ul { padding-left: 1.3em; }
+    .changelog-entry li + li { margin-top: .5em; }
+    .changelog-entry li::marker { color: var(--gold); }
+    .changelog-entry h3 { font-size: 1rem; margin: 1.35em 0 .5em; color: var(--gold-2); }
+    .changelog-entry h2 { margin-bottom: .25rem; }
+    .release-meta { color: var(--muted); font-size: .9rem; }
+    .benchmarks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+    .benchmarks div { padding: .9rem; background: var(--bg); border: 1px solid var(--border); border-radius: .8rem; }
+    .benchmarks dt { color: var(--muted); font-size: .875rem; }
+    .benchmarks dd { margin: .25rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .benchmarks strong { color: var(--green); }
+    .changelog-entry > :last-child { margin-bottom: 0; }
+  </style>
 </head>
 <body>
   <main class="app-shell guide-shell">
@@ -16,7 +31,7 @@
       <div class="hero-copy">
         <p class="eyebrow">APX Tools</p>
         <h1>Changelog</h1>
-        <p>Track major updates, testing milestones, and release notes.</p>
+        <p>Release notes for the Bear Hunt Optimizer.</p>
         <span class="version-pill">v2.5.0 Stable</span>
       </div>
     </header>
@@ -28,21 +43,33 @@
       <a href="changelog.html" class="active" aria-current="page">📋 Changelog</a>
     </nav>
 
-    <section class="card guide-hero-card">
-      <div class="card-kicker">📋 Release Notes</div>
-      <h2>v2.5.0 Stable</h2>
-      <p>December 16, 2026 · Adaptive Formation Engine v2.5.0</p>
-    </section>
+    <section class="guide-grid" aria-label="Release history">
+      <article class="card guide-card full-width changelog-entry" id="v2-5-0">
+        <h2>v2.5.0 Stable</h2>
+        <p class="release-meta"><time datetime="2026-12-16">December 16, 2026</time> · Adaptive Formation Engine v2.5.0</p>
+        <p>The optimizer now checks both Rally Leader Priority settings in one run. It works through formations in small batches and reuses calculations, so it can compare millions of options without keeping them all in memory.</p>
 
-    <section class="guide-grid">
-      <article class="card guide-card full-width changelog-entry">
-        <h2>Faster recommendations and consistent troop order</h2>
+        <h3>What changes during a Bear Hunt</h3>
         <ul>
-          <li>Start analysis with LET'S GOOO! A background worker evaluates formations in small batches to reduce memory use and keep controls responsive.</li>
-          <li>Cancel or edit an input to stop analysis. If a calculation fails or times out, you can retry.</li>
-          <li>Switch Rally Leader Priority after analysis to see the other result immediately.</li>
-          <li>Formation cards, reports, the guide and copied recommendations now follow the input order of Infantry, Cavalry and Archers.</li>
+          <li><strong>Stay in control.</strong> Press LET'S GOOO! to start. A background worker handles the calculations to help prevent freezing and keep scrolling and controls responsive on mobile and desktop.</li>
+          <li><strong>See progress and recover.</strong> A progress indicator and “Analyzing formations…” appear while the engine runs. Cancel or edit an input to stop. If analysis fails or times out after 30 seconds, you can retry.</li>
+          <li><strong>Switch priorities instantly.</strong> Both results are cached. Toggle Rally Leader Priority to compare them without recalculating. Changing your inputs clears the old results and prevents a late response from replacing a newer recommendation.</li>
+          <li><strong>Read formations in game order.</strong> All four formation cards, reports, the guide and copied recommendations now follow Infantry → Cavalry → Archers.</li>
         </ul>
+
+        <h3>Performance in testing</h3>
+        <p>We compared an earlier development build with the engine shipped in v2.5.0. Both examples used six marches, a 110,000 rally cap and a 100,000 Rally Leader target.</p>
+        <dl class="benchmarks">
+          <div><dt>100,000 of each troop type</dt><dd>2.93 s → <strong>0.52 s</strong></dd></div>
+          <div><dt>Large account</dt><dd>7.38 s → <strong>0.80 s</strong></dd></div>
+          <div><dt>Peak process memory across four cases</dt><dd>1,437 MiB → <strong>77 MiB</strong></dd></div>
+        </dl>
+        <p>The large account had 325,056 Infantry, 262,874 Cavalry and 468,796 Archers. Peak memory use fell by about 95% across the four-case benchmark.</p>
+        <p class="release-meta">Figures are medians of three runs per build using Node.js 24.22.3 on Linux with two shared virtual CPUs. Timings include worker calculations and result checks, excluding browser startup, transfer and display. Actual performance varies with your device, browser and troop inventory.</p>
+
+        <h3>Reliability and testing</h3>
+        <p>In 25 regression scenarios covering all 12 rally caps and three to six marches, both priority modes matched the previous production engine on recommendations, Maximum Marches, troop counts, scores and rankings. Browser tests also covered cancellation, retries and recovery from errors.</p>
+        <p>Optional developer diagnostics show calculation times, candidate counts, cache use, response size and errors. These details stay in your browser.</p>
       </article>
       <article class="card guide-card full-width changelog-entry">
         <h2>v2.4.10 — Rally caps and formation consistency</h2>
