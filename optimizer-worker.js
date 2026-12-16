@@ -577,6 +577,11 @@ function generateCandidates(input, forceJoiners = null) {
     : [];
   if (requestedLeader > DEFAULT_FLOOR) leaderTargets.push(DEFAULT_FLOOR);
 
+  const leaderOptions = leaderTargets.flatMap(leaderTarget => [
+    ...LEADER_FLEX_TARGETS.map(archerTarget => buildLeaderMarch(input.leaderSize, input.troops, { advanced: false, maxLeaderSize: leaderTarget, archerTarget })),
+    buildLeaderMarch(input.leaderSize, input.troops, { advanced: true, maxLeaderSize: leaderTarget }),
+  ].filter(Boolean));
+
   function pushCandidate(candidate, keySet) {
     if (!candidate || !candidate.comp || candidate.comp.total <= 0) return;
     const leaderKey = candidate.leader ? `${candidate.leader.mode}-${candidate.leader.total}-${candidate.leader.infantry}-${candidate.leader.cavalry}-${candidate.leader.archers}` : 'noLeader';
@@ -634,12 +639,7 @@ function generateCandidates(input, forceJoiners = null) {
       // v2.4.3: When showing Maximum Marches with Joiner Priority, do not let
       // the comparison steal from forced joiners just to make a stronger Leader reference.
       if (requestedLeader > 0 && !(forceJoiners !== null && input.strategy === 'joiners')) {
-        for (const leaderTarget of leaderTargets) {
-          const leaderOptions = [
-            ...LEADER_FLEX_TARGETS.map(archerTarget => buildLeaderMarch(input.leaderSize, input.troops, { advanced: false, maxLeaderSize: leaderTarget, archerTarget })),
-            buildLeaderMarch(input.leaderSize, input.troops, { advanced: true, maxLeaderSize: leaderTarget }),
-          ].filter(Boolean);
-
+        {
           for (const leader of leaderOptions) {
             if (!leader || leader.total <= 0) continue;
             const availableForJoiners = subtractTroops(input.troops, leader, 1);
@@ -747,7 +747,7 @@ function cloneCandidate(candidate, extra = {}) {
 function analyze(input) {
   const allCandidates = generateCandidates(input);
   const recommended = bestCandidate(allCandidates, input);
-  const maxMarchCandidates = generateCandidates(input, input.maxMarches);
+  const maxMarchCandidates = allCandidates.filter(c => c.joiners === input.maxMarches && (input.strategy !== 'joiners' || c.path === 'joiner-first'));
   let maxMarchSetup = bestCandidate(maxMarchCandidates, input);
 
   // v2.4.7: If the APX Recommendation already uses the selected Maximum Marches,
