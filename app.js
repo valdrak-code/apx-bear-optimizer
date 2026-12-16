@@ -1085,25 +1085,22 @@ function analysisCacheKey(input) {
   return JSON.stringify(input);
 }
 
-function getCachedAnalysis(input) {
-  const key = analysisCacheKey(input);
-  if (analysisCache.has(key)) return { result: analysisCache.get(key), cached: true };
-  const result = analyze(input);
-  analysisCache.set(key, result);
-  return { result, cached: false };
+let activeWorker = null;
+let workerTimeout = null;
+let lastCalculationMs = 0;
+function stopCalculation() {
+  if (activeWorker) activeWorker.terminate();
+  activeWorker = null;
+  clearTimeout(workerTimeout);
+  els.goButton.disabled = false;
+  setGoButtonState('idle');
 }
-
-function precomputePriorityPair() {
-  const input = getInputs();
-  const alternate = {
-    ...input,
-    includeLeader: !input.includeLeader,
-    strategy: input.includeLeader ? 'joiners' : 'leader',
-  };
-  getCachedAnalysis(input);
-  getCachedAnalysis(alternate);
+function failCalculation(message) {
+  stopCalculation();
+  analysisCache.clear();
+  els.details.classList.add('hidden');
+  if (els.copyStatus) els.copyStatus.textContent = message;
 }
-
 function render() {
   const input = getInputs();
   els.leaderSettings.style.display = 'block';
@@ -1114,7 +1111,7 @@ function render() {
   if (!analysisCache.has(key)) return;
   const cachedAnalysis = { result: analysisCache.get(key) };
   const { recommended, maxMarchSetup, allCandidates } = cachedAnalysis.result;
-  const analysisElapsed = performance.now() - analysisStart;
+  const analysisElapsed = lastCalculationMs;
 
   if (!recommended) {
     const grade = gradeFromScore(0);
@@ -1271,6 +1268,7 @@ async function copyRecommendation() {
 }
 
 function markResultsDirty() {
+  stopCalculation();
   analysisCache.clear();
   els.details.classList.add('hidden');
   if (els.copyStatus) els.copyStatus.textContent = "Inputs changed. Press LET'S GOOOO! to update the results.";
@@ -1293,6 +1291,7 @@ els.includeLeader.addEventListener('change', () => {
 
 
 els.resetButton.addEventListener('click', () => {
+  stopCalculation();
   analysisCache.clear();
   applyDefaults();
   els.details.classList.add('hidden');
@@ -1317,31 +1316,38 @@ function setGoButtonState(state) {
 }
 
 els.goButton.addEventListener('click', () => {
-  setGoButtonState('working');
+  if (activeWorker) return;
+  const input = getInputs();
   analysisCache.clear();
+  els.details.classList.add('hidden');
+  setGoButtonState('working');
+  els.goButton.disabled = true;
+  if (els.copyStatus) els.copyStatus.textContent = 'Calculating both priority modes…';
   try {
-    precomputePriorityPair();
-    render();
-  } catch (error) {
-    analysisCache.clear();
-    els.details.classList.add('hidden');
-    setGoButtonState('idle');
-    if (els.copyStatus) els.copyStatus.textContent = 'Optimization failed. Check your inputs and try again.';
-    console.error('AFE optimization failed', error);
-    return;
-  }
-
-  window.setTimeout(() => {
-    // LET'S GOOOO is an open-and-scroll action, not a collapse toggle.
-    // Results stay open after the first click so users can repeatedly jump back to the recommendation.
-    els.details.classList.remove('hidden');
-    els.details.classList.add('highlight');
-    els.details.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    setGoButtonState('complete');
-    setTimeout(() => els.details.classList.remove('highlight'), 900);
-    setTimeout(() => setGoButtonState('idle'), 1200);
-  }, 180);
+    const worker = new Worker('./optimizer-worker.js');
+    activeWorker = worker;
+    workerTimeout = setTimeout(() => {
+      if (activeWorker === worker) failCalculation('Calculation timed out. Please try again.');
+    }, 30000);
+    worker.onerror = () => {
+      if (activeWorker === worker) failCalculation('Optimizer could not run. Please reload and try again.');
+    };
+    worker.onmessage = ({data}) => {
+      if (activeWorker !== worker) return;
+      if (data.error) { failCalculation('Optimization failed: ' + data.error); return; }
+      try {
+        stopCalculation();
+        lastCalculationMs = data.elapsed;
+        for (const [key, result] of data.entries) analysisCache.set(key, result);
+        render();
+        els.details.classList.remove('hidden');
+        els.details.scrollIntoView({behavior: 'smooth', block: 'start'});
+        if (els.copyStatus) els.copyStatus.textContent = '';
+        setGoButtonState('complete');
+        setTimeout(() => { if (!activeWorker) setGoButtonState('idle'); }, 1200);
+      } catch(error) { failCalculation('Could not display results. Please try again.'); }
+    };
+  } catch(error) { failCalculation('Optimizer could not start. Please reload and try again.'); }
 });
 
 // Hidden Developer Mode toggle for future testing/debugging.
