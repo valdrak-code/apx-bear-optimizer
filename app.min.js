@@ -1347,6 +1347,7 @@ els.goButton.addEventListener('click', () => {
         setTimeout(() => { if (!activeWorker) setGoButtonState('idle'); }, 1200);
       } catch(error) { failCalculation('Could not display results. Please try again.'); }
     };
+    worker.postMessage(input);
   } catch(error) { failCalculation('Optimizer could not start. Please reload and try again.'); }
 });
 
