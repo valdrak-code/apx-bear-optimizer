@@ -26,15 +26,22 @@ const worker = {};
 if(!reference) Function('self',source)(worker);
 function baseline(input){
   const {recommended,maxMarchSetup,allCandidates:pool} = analyze(input);
+  let bestByRatio = null;
+  for(const c of pool) {
+    if(recommended && c.comp.ratio <= .9 && c.comp.ratio > recommended.comp.ratio + .03 &&
+       (!bestByRatio || c.comp.ratio > bestByRatio.comp.ratio)) bestByRatio=c;
+  }
   pool.sort((a,b)=>b.score-a.score);
-  return {recommended,maxMarchSetup,allCandidates:pool.slice(0,12),candidateCount:pool.length,
+  return {recommended,maxMarchSetup,bestByRatio,allCandidates:pool.slice(0,12),candidateCount:pool.length,
     rejectedCount:pool.filter(c=>c.belowFloor).length};
 }
 const file='tests/production.json';
+if(reference) assert.equal(ids.length,0,'Regenerate the entire production suite');
 const expected=reference?{}:JSON.parse(fs.existsSync(file)?fs.readFileSync(file):'{}');
 for(const id of ids.length?ids:cases.keys()){
   const [infantry,cavalry,archers,maxMarches,cap,leaderSize=100000]=cases[id];
   const input={troops:{infantry,cavalry,archers},maxMarches,cap,includeLeader:false,leaderSize,strategy:'joiners'};
+  if(mode==='reverse') Object.assign(input,{includeLeader:true,strategy:'leader'});
   const start=performance.now();
   let reply;
   worker.postMessage=data=>{reply=data};
@@ -44,10 +51,11 @@ for(const id of ids.length?ids:cases.keys()){
   for(const includeLeader of [false,true]){
     const config={...input,includeLeader,strategy:includeLeader?'leader':'joiners'};
     const result=reference?baseline(config):new Map(reply.entries).get(JSON.stringify(config));
-    const {recommended,maxMarchSetup,allCandidates,candidateCount,rejectedCount}=result;
-    hashes.push(createHash('sha256').update(JSON.stringify({recommended,maxMarchSetup,allCandidates,candidateCount,rejectedCount})).digest('hex'));
+    const {recommended,maxMarchSetup,bestByRatio,allCandidates,candidateCount,rejectedCount}=result;
+    hashes.push(createHash('sha256').update(JSON.stringify({recommended,maxMarchSetup,bestByRatio,allCandidates,candidateCount,rejectedCount})).digest('hex'));
   }
   console.log(id,Math.round(performance.now()-start),process.resourceUsage().maxRSS,reply?.entries[0][1].candidateCount,JSON.stringify(reply||{}).length);
-  if(reference){expected[id]=hashes;fs.writeFileSync(file,JSON.stringify(expected,null,2)+'\n')}
-  if(mode==='test') assert.deepEqual(hashes,expected[id],String(id));
+  if(reference) expected[id]=hashes;
+  if(mode==='test' || mode==='reverse') assert.deepEqual(hashes,expected[id],String(id));
 }
+if(reference) fs.writeFileSync(file,JSON.stringify(expected,null,2)+'\n');
