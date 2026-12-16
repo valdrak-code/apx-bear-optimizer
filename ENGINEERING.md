@@ -1,8 +1,8 @@
-# APX engineering notebook · v2.5.0 RC1
+# APX engineering notebook · v2.5.0 Stable
 
 ## Audit and incident
 
-Production reference 292e54c (v2.4.10 RC4) has identical app.js and app.min.js.
+Previous production reference 292e54c (v2.4.10) has identical app.js and app.min.js.
 Its render path synchronously calls analyze on cache misses, including initialization,
 reset and uncached priority changes. The fire button fills both caches. Each analysis
 builds a full array plus a forced Maximum Marches pool. Retention, sorting, allocation
@@ -82,7 +82,7 @@ Leader target 100,000 throughout. Median process peak RSS across the four cases
 fell from 1437 MiB to 77 MiB. These are development comparisons, not production
 phone measurements.
 
-| Inventory | Marches | Cap | 9805202 ms | RC1 ms | Speedup |
+| Inventory | Marches | Cap | 9805202 ms | 94f0575 ms | Speedup |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 100k each | 6 | 110,000 | 2933 | 521 | 5.6× |
 | Small | 4 | 70,000 | 2161 | 299 | 7.2× |
@@ -109,15 +109,22 @@ Firefox shared CPU with fixture generation. This container required disabling Fi
 content sandbox for the isolated loopback test after child processes crashed. No such
 setting belongs in the app or user browser. WebKit used local runtime libraries. Neither
 WebKit nor mobile emulation verifies Apple Safari or Android Chrome. Timings vary with
-contention and worker scheduling. No production domain, CDN cache or physical phone was tested.
+contention and worker scheduling. These historical benchmarks used local servers and simulated mobile profiles.
 
 ## Follow-up
 
 - Verify device memory, background resume, touch interactions and clipboard permissions
-  before release. Review the 30 s timeout against real low-end measurements.
+  on physical devices. Review the 30 s timeout against real low-end measurements.
 - Keep the existing formation grade unchanged pending a separate decision. Production
   compares the absolute Infantry count with fractional thresholds 0.13 and 0.20 in
   formationQualityGrade. With at least one Infantry, these bonus branches cannot fire.
   This affects visible grades. The optimizer score uses the ratio separately.
 - Keep Compare Mode, explanations, copy polish and independent versioning on the roadmap.
-  Never use the legacy deployment instructions for an acceptance run.
+  See CLOUDFLARE_DEPLOY.md for the stable release and rollback procedure.
+
+## Stable release
+
+Manual acceptance and community testing passed. The stable UI uses the approved
+3894eaf formation order and the same worker bytes. The worker reports ENGINE_VERSION
+2.5.0. Its unused historical source label is independent of the application version.
+Future allocation and grading reviews are tracked in ROADMAP.md.

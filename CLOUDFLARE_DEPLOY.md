@@ -1,7 +1,38 @@
-# Cloudflare Pages Deploy
+# v2.5.0 Stable deployment and rollback
 
-Upload/replace all files from this package into the GitHub repository connected to Cloudflare Pages. Commit with:
+Production is https://apxtools.org/ and the production branch is main.
+Before release the homepage and versioned application script matched commit
+`292e54c5c965763e0b1a7a940ad7a9b168e63e5d`. This is the rollback point.
+The annotated v2.5.0 tag identifies the release merge. Its first parent must be the rollback point.
 
-`Update v2.3.0 Dev Dev`
+## Publish and verify
 
-Cloudflare Pages should deploy automatically.
+Run TESTING.md, compare app.js with app.min.js and verify the worker against 3894eaf.
+Merge dev/v2.5.0-stability into main with a merge commit. Publish main and the annotated
+tag together. Check Cloudflare production deployments for the merge SHA. Confirm the
+custom domain returns the tagged HTML, script, stylesheet and worker with the versioned
+URLs in the build. Test a fresh desktop and mobile profile with both priorities, copy
+output, cancellation and a second run. A Git push alone does not verify deployment.
+
+## Restore
+
+If a critical production check fails, stop the rollout. In Cloudflare Pages select the
+last successful production deployment matching the rollback point and roll it back.
+For a Git-connected deployment also revert the merge to keep main consistent.
+From a clean checkout with no intervening changes run
+
+```sh
+git fetch origin --tags
+git switch main
+git pull --ff-only origin main
+test "$(git rev-parse HEAD)" = "$(git rev-parse 'v2.5.0^{commit}')" &&
+  test "$(git rev-parse v2.5.0^1)" = 292e54c5c965763e0b1a7a940ad7a9b168e63e5d &&
+  git revert -m 1 --no-edit v2.5.0 &&
+  git diff --exit-code 292e54c HEAD &&
+  git push origin main
+```
+
+If newer changes exist, review the revert separately. Preserve the tag and history.
+Verify the previous homepage and script against the rollback commit, then run a small
+calculation. For direct uploads, restore the previous production deployment in Cloudflare
+as the Git revert alone will not publish those files.

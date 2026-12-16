@@ -1,7 +1,7 @@
-/* APX Tools Bear Hunt Optimizer v2.5.0 RC2 Source
+/* APX Tools Bear Hunt Optimizer v2.5.0 Stable Source
    Created by Valdrak. Production build is app.min.js. */
 
-const VERSION = '2.5.0 RC2';
+const VERSION = '2.5.0 Stable';
 const ENGINE_VERSION = '2.5.0';
 const BUILD_DATE = '2026-12-16';
 const ENGINE_NAME = 'Adaptive Formation Engine';
@@ -170,7 +170,7 @@ function formationQualityGrade(candidate, input) {
   const ratio = candidate.comp.ratio || 0;
   const capUse = input && input.cap ? candidate.size / input.cap : 0;
 
-  // v2.4.7 RC1: Visible quality is now a JOINER FORMATION grade.
+  // v2.4.7: Visible quality is now a JOINER FORMATION grade.
   // The hidden optimizer score can still consider Leader quality, but the badge shown to players
   // should not downgrade elite/full-cap joiners because the Leader reference is weaker.
   let quality = 0;
@@ -697,7 +697,7 @@ els.goButton.addEventListener('click', () => {
   els.goButton.disabled = true;
   if (els.copyStatus) els.copyStatus.textContent = 'Calculating both priority modes…';
   try {
-    const worker = new Worker('./optimizer-worker.js?v=2.5.0-rc1');
+    const worker = new Worker('./optimizer-worker.js?v=2.5.0');
     activeWorker = worker;
     workerTimeout = setTimeout(() => {
       if (activeWorker === worker) failCalculation('Calculation timed out. Please try again.');
