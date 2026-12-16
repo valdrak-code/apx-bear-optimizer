@@ -1,28 +1,11 @@
-/* APX Tools Bear Hunt Optimizer v2.4.10 RC4 Source
+/* APX Tools Bear Hunt Optimizer v2.5.0 RC1 Source
    Created by Valdrak. Production build is app.min.js. */
 
-const VERSION = '2.4.10 RC4';
-const ENGINE_VERSION = '2.4.10';
-const BUILD_DATE = '2026-07-09';
+const VERSION = '2.5.0 RC1';
+const ENGINE_VERSION = '2.5.0';
+const BUILD_DATE = '2026-12-16';
 const ENGINE_NAME = 'Adaptive Formation Engine';
 const ENGINE_MODEL = 'Unified Candidate Pool + Flexible Leader Targets';
-const APP_CONFIG = {
-  productName: 'APX Tools',
-  toolName: 'Bear Hunt Optimizer',
-  organization: 'APX',
-  community: 'Kingdom 1886',
-  website: 'apxtools.org',
-  attribution: 'Originally developed by APX and Valdrak.',
-};
-const DEFAULTS = {
-  infantry: 100000,
-  cavalry: 100000,
-  archers: 100000,
-  maxMarches: 4,
-  allianceCap: 70000,
-  includeLeader: false,
-  leaderSize: 100000,
-};
 const STEP = 1; // v2.4.3: exact troop allocation; formatting handles readability.
 const MARCH_SIZE_STEP = 50; // Candidate sizes scan in practical increments; troop allocation itself remains exact.
 const MIN_MARCHES = 3;
@@ -70,72 +53,12 @@ const STRATEGY_WEIGHTS = {
 };
 
 
-function parseNumber(value) {
-  const cleaned = String(value || '').replace(/[^0-9]/g, '');
-  const parsed = Number(cleaned);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
-function num(el) {
-  return parseNumber(el.value);
-}
-
-function setFormattedInput(el, value) {
-  el.value = Number(value || 0).toLocaleString('en-US');
-}
-
-function formatInputValue(el) {
-  const value = parseNumber(el.value);
-  el.value = value ? value.toLocaleString('en-US') : '';
-}
-
-function fmt(n) {
-  if (!Number.isFinite(n)) return '—';
-  return Math.floor(n).toLocaleString('en-US');
-}
-
-function pct(n, decimals = 1) {
-  if (!Number.isFinite(n)) return '—';
-  return `${(n * 100).toFixed(decimals)}%`;
-}
-
-function formationPct(part, total) {
-  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0) return '—';
-  return pct(part / total, 1);
-}
-
 function floorStep(n, step = STEP) {
   return Math.max(0, Math.floor(n / step) * step);
 }
 
 function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
-}
-
-function applyDefaults() {
-  setFormattedInput(els.infantry, DEFAULTS.infantry);
-  setFormattedInput(els.cavalry, DEFAULTS.cavalry);
-  setFormattedInput(els.archers, DEFAULTS.archers);
-  els.maxMarches.value = DEFAULTS.maxMarches;
-  els.allianceCap.value = DEFAULTS.allianceCap;
-  els.includeLeader.checked = DEFAULTS.includeLeader;
-  setFormattedInput(els.leaderSize, DEFAULTS.leaderSize);
-}
-
-function getInputs() {
-  const prioritizeLeader = els.includeLeader.checked;
-  return {
-    troops: {
-      infantry: num(els.infantry),
-      cavalry: num(els.cavalry),
-      archers: num(els.archers),
-    },
-    maxMarches: clamp(Number(els.maxMarches.value) || MIN_MARCHES, MIN_MARCHES, MAX_MARCHES),
-    cap: num(els.allianceCap),
-    includeLeader: prioritizeLeader,
-    leaderSize: num(els.leaderSize),
-    strategy: prioritizeLeader ? 'leader' : 'joiners',
-  };
 }
 
 function canPay(comp, count, troops) {
@@ -291,14 +214,11 @@ function buildLeaderMarch(leaderSize, available, options = {}) {
   return { infantry, cavalry, archers, total, ratio, fillRatio, requestedSize, targetSize, status, cavalrySubstituted, infantrySubstituted, mode: 'standard', targetArcherRatio: leaderArcherTarget };
 }
 
-function buildBestLeaderMarch(leaderSize, available, joinerRatio = 0, joinerCapUse = 0) {
+function buildBestLeaderMarch(leaderSize, available, joinerRatio = 0, joinerCapUse = 0, targets) {
   // v2.3.10: Rally Leader reference uses the target size as an ideal, not a hard display size.
   // When joiners are optimized first, test smaller practical Leader targets so the reference
   // does not become a full-size Cavalry/Infantry dump just because the entered target was larger.
   const requestedLeader = floorStep(leaderSize);
-  const fractions = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5];
-  const targets = [...new Set(fractions.map(f => floorStep(requestedLeader * f)).filter(v => v > 0))];
-  if (requestedLeader > DEFAULT_FLOOR) targets.push(DEFAULT_FLOOR);
 
   const joinersAreProtected = joinerRatio >= ARCHER_IDEAL;
   const joinersAreMature = joinerRatio >= JOINER_SHARED_ARCHER_THRESHOLD;
@@ -335,6 +255,9 @@ function buildBestLeaderMarch(leaderSize, available, joinerRatio = 0, joinerCapU
       if (leader.total < DEFAULT_FLOOR) score -= 10;
       if (leader.mode === 'advanced') score += 3;
 
+      // Standard score cannot exceed 105. An advanced bonus is possible
+      // only for mature, near-cap joiners. Strict comparisons keep first ties.
+      if (score === 105 && !(joinersAreMature && joinersAreNearCap)) return leader;
       if (score > bestScore) {
         bestScore = score;
         best = leader;
@@ -349,6 +272,8 @@ function buildJoinerComp(size, joiners, available, options = {}) {
   const maxInf = Math.floor(available.infantry / joiners);
   const maxCav = floorStep(available.cavalry / joiners);
   const maxArch = floorStep(available.archers / joiners);
+  // Both other troop types must be <= archers in a valid formation.
+  if (3 * maxArch < size) return null;
 
   // v2.3 Formation Integrity:
   // - Every Formation needs at least 1 Infantry when Infantry is available.
@@ -489,9 +414,9 @@ function qualityLeader(leader) {
   return fill * 0.46 + ratio * 0.28 + usefulArcher * 0.18 + cavalrySafe * 0.08;
 }
 
-function scoreCandidate(candidate, input) {
+function scoreCandidate(candidate, input, m) {
   const weights = STRATEGY_WEIGHTS[input.strategy] || STRATEGY_WEIGHTS.joiners;
-  const m = candidateMetrics(candidate, input);
+
   let score =
     m.totalOutputScore * weights.totalOutput +
     m.archerRatio * weights.archerRatio +
@@ -559,15 +484,7 @@ function scoreCandidate(candidate, input) {
   return Math.round(score * 100) / 100;
 }
 
-function generateCandidates(input, forceJoiners = null) {
-  // v2.4.0 Refactor: candidate construction is unified.
-  // The engine now generates both joiner-first and leader-first candidate paths
-  // whenever a Rally Leader Target Size is provided. The Rally Leader toggle no
-  // longer changes how formations are built; it only changes how candidates are
-  // scored through STRATEGY_WEIGHTS.
-  const candidates = [];
-  const min = forceJoiners || MIN_MARCHES;
-  const max = forceJoiners || input.maxMarches;
+function prepareLeaders(input) {
   const requestedLeader = floorStep(input.leaderSize || 0);
   const leaderFractions = requestedLeader > 0
     ? [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5]
@@ -582,193 +499,175 @@ function generateCandidates(input, forceJoiners = null) {
     buildLeaderMarch(input.leaderSize, input.troops, { advanced: true, maxLeaderSize: leaderTarget }),
   ].filter(Boolean));
 
-  function pushCandidate(candidate, keySet) {
-    if (!candidate || !candidate.comp || candidate.comp.total <= 0) return;
-    const leaderKey = candidate.leader ? `${candidate.leader.mode}-${candidate.leader.total}-${candidate.leader.infantry}-${candidate.leader.cavalry}-${candidate.leader.archers}` : 'noLeader';
-    const key = `${candidate.path}-${candidate.joiners}-${candidate.size}-${candidate.comp.mode}-${candidate.comp.infantry}-${candidate.comp.cavalry}-${candidate.comp.archers}-${leaderKey}`;
-    if (keySet.has(key)) return;
-    keySet.add(key);
-    candidate.score = scoreCandidate(candidate, input);
-    candidates.push(candidate);
+  // Identical mode and troop counts imply identical remaining inventory and
+  // target list. Keep the first metadata, just like the original per-size Set.
+  const seen = new Set();
+  const leaders = [];
+  for (const leader of leaderOptions) {
+    const key = [leader.mode, leader.infantry, leader.cavalry, leader.archers].join('/');
+    if (!leader.total || seen.has(key)) continue;
+    seen.add(key);
+    leaders.push({leader, available: subtractTroops(input.troops, leader)});
+  }
+  return {leaders, leaderTargets};
+}
+
+function batch(input, {leaders, leaderTargets}, joiners, size, joinersOnly) {
+  const candidates = [];
+  if (3 * Math.floor(input.troops.archers / joiners) < size || input.troops.infantry < joiners) return candidates;
+  function add(path, comp, leader) {
+    candidates.push({path, joiners, size, comp, leader, totalOutput: comp.total * joiners,
+      belowFloor: size < DEFAULT_FLOOR, score: 0});
+  }
+  // Path A: Joiner-first. Build joiners from full troop pool, then build a
+  // practical Rally Leader reference from remaining troops.
+  const joinerOptions = [
+    ...JOINER_FLEX_TARGETS.map(target => buildJoinerComp(size, joiners, input.troops, { allowAdvanced: false, archerTarget: target })),
+    buildJoinerComp(size, joiners, input.troops, { allowAdvanced: true, archerTarget: JOINER_ARCHER_ELITE_CEILING }),
+  ].filter(Boolean);
+
+  const seenJoinerComps = new Set();
+  for (const comp of joinerOptions) {
+    const compKey = `${comp.infantry}-${comp.cavalry}-${comp.archers}`;
+    if (seenJoinerComps.has(compKey)) continue;
+    seenJoinerComps.add(compKey);
+
+    const remaining = subtractTroops(input.troops, comp, joiners);
+    const leader = input.leaderSize > 0
+      ? buildBestLeaderMarch(input.leaderSize, remaining, comp.ratio, size / input.cap, leaderTargets)
+      : null;
+
+    // Advanced joiners may compete, but not if they completely destroy the
+    // Leader reference. This preserves the v2.3 lesson without making Leader
+    // construction branch-specific.
+    if (comp.mode === 'advanced' && leader && leader.total > 0) {
+      if (leader.ratio < 0.20 && leader.fillRatio < 0.95) continue;
+    }
+
+    add('joiner-first', comp, leader);
   }
 
-  for (let joiners = min; joiners <= max; joiners++) {
-    for (let size = floorStep(input.cap); size >= STEP; size -= MARCH_SIZE_STEP) {
-      const seen = new Set();
-
-      // Path A: Joiner-first. Build joiners from full troop pool, then build a
-      // practical Rally Leader reference from remaining troops.
-      const joinerOptions = [
-        ...JOINER_FLEX_TARGETS.map(target => buildJoinerComp(size, joiners, input.troops, { allowAdvanced: false, archerTarget: target })),
-        buildJoinerComp(size, joiners, input.troops, { allowAdvanced: true, archerTarget: JOINER_ARCHER_ELITE_CEILING }),
-      ].filter(Boolean);
-
-      const seenJoinerComps = new Set();
-      for (const comp of joinerOptions) {
-        const compKey = `${comp.infantry}-${comp.cavalry}-${comp.archers}`;
-        if (seenJoinerComps.has(compKey)) continue;
-        seenJoinerComps.add(compKey);
-
-        const remaining = subtractTroops(input.troops, comp, joiners);
-        const leader = requestedLeader > 0
-          ? buildBestLeaderMarch(input.leaderSize, remaining, comp.ratio, size / input.cap)
-          : null;
-
-        // Advanced joiners may compete, but not if they completely destroy the
-        // Leader reference. This preserves the v2.3 lesson without making Leader
-        // construction branch-specific.
-        if (comp.mode === 'advanced' && leader && leader.total > 0) {
-          if (leader.ratio < 0.20 && leader.fillRatio < 0.95) continue;
-        }
-
-        pushCandidate({
-          path: 'joiner-first',
-          joiners,
-          size,
-          comp,
-          leader,
-          totalOutput: comp.total * joiners,
-          belowFloor: size < DEFAULT_FLOOR,
-        }, seen);
+  if (!joinersOnly) for (const {leader, available} of leaders) {
+    const maxArch = Math.floor(available.archers / joiners);
+    if (3 * maxArch < size) continue;
+    const advanced = leader.mode === 'advanced';
+    if (advanced && (size / input.cap < 0.95 || leader.fillRatio < LEADER_ADVANCED_MIN_FILL)) continue;
+    // Standard targets descend. Once capped by inventory, smaller ceilings
+    // can only repeat the same archer count or decrease it. With the same
+    // first Archer allocation the deterministic backfill is identical.
+    let lastArchers = -1;
+    // A ceiling >= inventory cannot affect any allocation. Evaluate only
+    // the first such ceiling, even if the resulting composition is invalid.
+    let inventoryBound = false;
+    for (const target of advanced ? [JOINER_SHARED_ARCHER_THRESHOLD] : JOINER_FLEX_TARGETS) {
+      if (size * target >= maxArch) {
+        if (inventoryBound) continue;
+        inventoryBound = true;
       }
-
-      // Path B: Leader-first. Build a Leader Formation first using the same
-      // Leader builder/backfill logic, then build joiners from what remains.
-      // The toggle does not enable/disable this path; it only makes these
-      // candidates score higher when Rally Leader Priority is ON.
-      // v2.4.3: When showing Maximum Marches with Joiner Priority, do not let
-      // the comparison steal from forced joiners just to make a stronger Leader reference.
-      if (requestedLeader > 0 && !(forceJoiners !== null && input.strategy === 'joiners')) {
-        {
-          for (const leader of leaderOptions) {
-            if (!leader || leader.total <= 0) continue;
-            const availableForJoiners = subtractTroops(input.troops, leader, 1);
-
-            const joinerTargets = leader.mode === 'advanced'
-              ? [JOINER_SHARED_ARCHER_THRESHOLD]
-              : JOINER_FLEX_TARGETS;
-
-            const seenLeaderFirstComps = new Set();
-            for (const target of joinerTargets) {
-              const comp = buildJoinerComp(size, joiners, availableForJoiners, {
-                allowAdvanced: leader.mode === 'advanced',
-                archerTarget: target,
-              });
-              if (!comp) continue;
-              const compKey = `${comp.infantry}-${comp.cavalry}-${comp.archers}`;
-              if (seenLeaderFirstComps.has(compKey)) continue;
-              seenLeaderFirstComps.add(compKey);
-
-              // Advanced Leader should inherit surplus from mature/near-cap joiners,
-              // not outrun them. Standard Leader candidates remain available.
-              if (leader.mode === 'advanced') {
-                if (comp.ratio < JOINER_SHARED_ARCHER_THRESHOLD) continue;
-                if ((size / input.cap) < 0.95) continue;
-                if (leader.fillRatio < LEADER_ADVANCED_MIN_FILL) continue;
-              }
-
-              pushCandidate({
-                path: 'leader-first',
-                joiners,
-                size,
-                comp,
-                leader,
-                totalOutput: comp.total * joiners,
-                belowFloor: size < DEFAULT_FLOOR,
-              }, seen);
-            }
-          }
-        }
-      }
+      const comp = buildJoinerComp(size, joiners, available, {allowAdvanced: advanced, archerTarget: target});
+      if (!comp || comp.archers === lastArchers) continue;
+      lastArchers = comp.archers;
+      if (advanced && comp.ratio < JOINER_SHARED_ARCHER_THRESHOLD) continue;
+      add('leader-first', comp, leader);
     }
   }
   return candidates;
 }
 
-function bestCandidate(candidates, input) {
-  if (!candidates.length) return null;
-
-  // V2.0.2: Do not discard lower-ratio candidates too early.
-  // Cavalry filler may intentionally lower Archer % while increasing total useful output.
-  // Bad compositions are rejected in buildJoinerComp; scoring decides among valid options.
-  const aboveFloor = candidates.filter(c => !c.belowFloor);
-  const pool = aboveFloor.length ? aboveFloor : candidates;
-
-  const scoreWinner = pool.reduce((best, cur) => {
-    // If every candidate is below floor, choose the setup closest to the floor first.
-    // This prevents 6 tiny marches from beating fewer, more usable marches.
-    if (!aboveFloor.length && cur.size !== best.size) return cur.size > best.size ? cur : best;
-    if (cur.score !== best.score) return cur.score > best.score ? cur : best;
-    if (input.strategy === 'leader' && cur.leader && best.leader) {
-      const curL = qualityLeader(cur.leader);
-      const bestL = qualityLeader(best.leader);
-      if (Math.abs(curL - bestL) > 0.02) return curL > bestL ? cur : best;
-      if (Math.abs(curL - bestL) <= 0.02 && cur.leader.total !== best.leader.total) return cur.leader.total > best.leader.total ? cur : best;
-    }
-    if (cur.totalOutput !== best.totalOutput) return cur.totalOutput > best.totalOutput ? cur : best;
-    if (cur.comp.ratio !== best.comp.ratio) return cur.comp.ratio > best.comp.ratio ? cur : best;
-    return cur.size > best.size ? cur : best;
-  }, pool[0]);
-
-  // v2.3.12: Filled-variant safety pass.
-  // If the score winner is an underfilled 70-ish Archer candidate, allow a fuller
-  // same-joiner candidate to beat it when the Archer drop is modest and the Leader
-  // reference is not meaningfully worse. This prevents APX Recommended from clinging
-  // to a clean ratio while the Maximum Marches path correctly fills toward cap.
-  const winnerLeaderQuality = qualityLeader(scoreWinner.leader);
-  const filledVariant = pool
-    .filter(c =>
-      c.joiners === scoreWinner.joiners &&
-      c.size > scoreWinner.size &&
-      c.comp.ratio >= Math.max(0.58, scoreWinner.comp.ratio - 0.08) &&
-      qualityLeader(c.leader) >= winnerLeaderQuality - 0.08 &&
-      (!scoreWinner.leader || !c.leader || c.leader.ratio >= Math.max(0.20, scoreWinner.leader.ratio - 0.12)) &&
-      c.score >= scoreWinner.score - 6
-    )
-    .sort((a, b) => {
-      if (b.size !== a.size) return b.size - a.size;
-      if (b.score !== a.score) return b.score - a.score;
-      return b.comp.ratio - a.comp.ratio;
-    })[0];
-
-  return filledVariant || scoreWinner;
-}
-
-function cloneCandidate(candidate, extra = {}) {
-  if (!candidate) return null;
-  return {
-    ...candidate,
-    comp: candidate.comp ? { ...candidate.comp } : null,
-    leader: candidate.leader ? { ...candidate.leader } : null,
-    ...extra,
-  };
-}
-
-function analyze(input, sharedCandidates = null) {
-  const allCandidates = sharedCandidates || generateCandidates(input);
-  if (sharedCandidates) for (const c of allCandidates) c.score = scoreCandidate(c, input);
-  const recommended = bestCandidate(allCandidates, input);
-  const maxMarchCandidates = allCandidates.filter(c => c.joiners === input.maxMarches && (input.strategy !== 'joiners' || c.path === 'joiner-first'));
-  let maxMarchSetup = bestCandidate(maxMarchCandidates, input);
-
-  // v2.4.7: If the APX Recommendation already uses the selected Maximum Marches,
-  // the Maximum Marches comparison must be the same package. Do not rebuild a
-  // separate Leader/Joiner split that can conflict with the recommendation.
-  if (recommended && recommended.joiners === input.maxMarches) {
-    maxMarchSetup = cloneCandidate(recommended, { sameAsRecommendation: true });
+function choose(best, cur, input) {
+  if (!best) return cur;
+  if (cur.belowFloor !== best.belowFloor) return best.belowFloor ? cur : best;
+  if (cur.belowFloor && cur.size !== best.size) return cur.size > best.size ? cur : best;
+  if (cur.score !== best.score) return cur.score > best.score ? cur : best;
+  if (input.strategy === 'leader' && cur.leader && best.leader) {
+    const curL = qualityLeader(cur.leader);
+    const bestL = qualityLeader(best.leader);
+    if (Math.abs(curL - bestL) > 0.02) return curL > bestL ? cur : best;
+    if (Math.abs(curL - bestL) <= 0.02 && cur.leader.total !== best.leader.total) return cur.leader.total > best.leader.total ? cur : best;
   }
-
-  const top = [];
-  let bestByRatio = null, rejectedCount = 0;
-  for (const c of allCandidates) {
-    if (c.belowFloor) rejectedCount++;
-    if (recommended && c.comp.ratio <= JOINER_ARCHER_COACH_CEILING && c.comp.ratio > recommended.comp.ratio + 0.03 && (!bestByRatio || c.comp.ratio > bestByRatio.comp.ratio)) bestByRatio = c;
-    if (top.length < 12 || c.score > top[11].score) {
-      top.push(c); top.sort((a,b) => b.score-a.score); if (top.length > 12) top.pop();
-    }
-  }
-  return { recommended: cloneCandidate(recommended), maxMarchSetup: cloneCandidate(maxMarchSetup), allCandidates: top.map(c => cloneCandidate(c)), bestByRatio: cloneCandidate(bestByRatio), candidateCount: allCandidates.length, rejectedCount };
+  if (cur.totalOutput !== best.totalOutput) return cur.totalOutput > best.totalOutput ? cur : best;
+  if (cur.comp.ratio !== best.comp.ratio) return cur.comp.ratio > best.comp.ratio ? cur : best;
+  return cur.size > best.size ? cur : best;
 }
 
+// The reference has a second, winner-dependent safety pass. Replay only
+// strictly larger sizes for this joiner count. The first qualifying size
+// dominates every smaller size, even when the entire pool is below floor.
+function filled(input, prepared, winner, forced, stats) {
+  if (!winner) return null;
+  const minQuality = qualityLeader(winner.leader) - 0.08;
+  for (let size = floorStep(input.cap); size > winner.size; size -= MARCH_SIZE_STEP) {
+    const start = performance.now();
+    const candidates = batch(input, prepared, winner.joiners, size, forced && input.strategy === 'joiners');
+    const ready = performance.now();
+    stats.generationMs += ready - start;
+    let best = null;
+    for (const c of candidates) {
+      if (c.comp.ratio < Math.max(0.58, winner.comp.ratio - 0.08) ||
+          qualityLeader(c.leader) < minQuality ||
+          (winner.leader && c.leader && c.leader.ratio < Math.max(0.20, winner.leader.ratio - 0.12))) continue;
+      c.score = scoreCandidate(c, input, candidateMetrics(c, input));
+      if (c.score < winner.score - 6) continue;
+      if (!best || c.score > best.score || (c.score === best.score && c.comp.ratio > best.comp.ratio)) best = c;
+    }
+    stats.scoringMs += performance.now() - ready;
+    if (best) return best;
+  }
+  return winner;
+}
 
-self.onmessage = ({data: input}) => { try { const start = performance.now(); const alternate = {...input, includeLeader: !input.includeLeader, strategy: input.includeLeader ? 'joiners' : 'leader'}; const shared = generateCandidates(input); const entries = [input, alternate].map(i => [JSON.stringify(i), analyze(i, shared)]); self.postMessage({entries, elapsed: performance.now()-start}); } catch(error) { self.postMessage({error: String(error)}); } };
+function optimize(input) {
+  const start = performance.now();
+  const prepared = prepareLeaders(input);
+  const alternate = {...input, includeLeader: !input.includeLeader, strategy: input.includeLeader ? 'joiners' : 'leader'};
+  const modes = [input, alternate].map(config => ({config, top: [], winner: null, max: null, ratio: null}));
+  const stats = {generationMs: performance.now() - start, scoringMs: 0};
+  let candidateCount = 0, rejectedCount = 0;
+  for (let n = MIN_MARCHES; n <= input.maxMarches; n++) {
+    for (let size = floorStep(input.cap); size >= STEP; size -= MARCH_SIZE_STEP) {
+      const begin = performance.now();
+      const candidates = batch(input, prepared, n, size, false);
+      const ready = performance.now();
+      stats.generationMs += ready - begin;
+      candidateCount += candidates.length;
+      if (size < DEFAULT_FLOOR) rejectedCount += candidates.length;
+      for (const c of candidates) {
+        const metrics = candidateMetrics(c, input);
+        for (const mode of modes) {
+          const {config, top} = mode;
+          c.score = scoreCandidate(c, config, metrics);
+          const win = choose(mode.winner, c, config) === c;
+          const max = n === input.maxMarches && (config.includeLeader || c.path === 'joiner-first') &&
+            choose(mode.max, c, config) === c;
+          const ratio = c.comp.ratio <= JOINER_ARCHER_COACH_CEILING && (!mode.ratio || c.comp.ratio > mode.ratio.comp.ratio);
+          const ranked = top.length < 12 || c.score > top[11].score;
+          if (!(win || max || ratio || ranked)) continue;
+          // Snapshot before the other priority overwrites the scratch score.
+          const saved = {...c};
+          if (win) mode.winner = saved;
+          if (max) mode.max = saved;
+          if (ratio) mode.ratio = saved;
+          if (ranked) {
+            top.push(saved);
+            top.sort((a,b) => b.score - a.score);
+            if (top.length > 12) top.pop();
+          }
+        }
+      }
+      stats.scoringMs += performance.now() - ready;
+    }
+  }
+  const entries = modes.map(({config, winner, max, top, ratio}) => {
+    const recommended = filled(config, prepared, winner, false, stats);
+    const maxMarchSetup = recommended?.joiners === input.maxMarches
+      ? {...recommended, sameAsRecommendation: true} : filled(config, prepared, max, true, stats);
+    const bestByRatio = recommended && ratio && ratio.comp.ratio > recommended.comp.ratio + 0.03 ? ratio : null;
+    return [JSON.stringify(config), {recommended, maxMarchSetup, allCandidates: top, bestByRatio, candidateCount, rejectedCount}];
+  });
+  return {entries, stats, elapsed: performance.now() - start, engine: ENGINE_VERSION};
+}
+
+self.onmessage = ({data}) => {
+  try { self.postMessage(optimize(data)); }
+  catch (error) { self.postMessage({error: String(error)}); }
+};
